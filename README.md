@@ -1,6 +1,8 @@
 # junit-delta-review
 
-A Python CLI for maintainers who need to spot a new test failure even when the total failure count stays flat. It compares two JUnit XML files offline, writes Markdown or JSON, and can fail a pull request check. No runtime dependencies, credentials or API calls.
+[中文说明](README.zh-CN.md) · [Changes](CHANGELOG.md) · [CI](https://github.com/internetducker/junit-delta-review/actions)
+
+A Python CLI for maintainers who need to spot a new test failure even when the total failure count stays flat. Compare two JUnit XML files or directories offline, write Markdown or JSON, and fail a pull request check on regressions. No runtime dependencies, credentials or API calls.
 
 ## Try the fixture
 
@@ -20,6 +22,19 @@ Both reports have two broken tests. This command intentionally exits 1 because a
 | Store.load | passed | skipped | newly skipped |
 
 For a local install run `python -m pip install .`, then `junit-delta before.xml after.xml --json`. Use `python -m unittest -v` to run the tests from the checkout.
+
+## Parallel test jobs
+
+Collect XML artifacts from each revision into its own directory. Keep unrelated XML and stale runs outside those directories.
+
+```sh
+python junit_delta.py reports/main/ reports/pr/ --strict
+python junit_delta.py reports/main/ reports/pr/ --json > changes.json
+```
+
+File names and shard order can change. Each side can be a single file or a directory. Directories are searched recursively for .xml files, ignoring case. Empty suites are allowed alongside populated suites. Each side needs at least one named case and has a combined 32 MiB input budget. A malformed file or duplicate test identity stops the comparison. Compare separate operating systems independently if they run the same tests.
+
+To reproduce a regression with real pytest output, install pytest in a development environment and run `python examples/pytest_demo.py`. It generates four temporary XML reports, verifies that test_cold was fixed and test_warm broke, then cleans up. The demo returns 0 when the comparator correctly returns 1.
 
 ## Check policy
 
@@ -41,8 +56,8 @@ Generate both reports in earlier steps using comparable test selections, then ap
 
 ## Input contract
 
-Each UTF-8 file must contain at least one named testcase under a testsuite or testsuites root. Namespaces are allowed. Identity is the exact pair of classname and name, with an empty default class. Repeated identities, DTDs and files over 32 MiB are rejected. A rename looks like removal plus addition. Direct child markers take precedence in the order error, failure, skipped. Other extensions, suite counters and retry metadata are ignored. This tool cannot determine causality or flakiness.
+Use UTF-8 with a testsuite or testsuites root. Namespaces are allowed. Identity is the exact pair of classname and name, with an empty default class. Repeated identities, DTDs and symlinked XML files are rejected. A rename looks like removal plus addition. Direct child markers take precedence in the order error, failure, skipped. Other extensions, suite counters and retry metadata are ignored. This tool cannot determine causality or flakiness.
 
 ## Project status
 
-Initial implementation developed with Codex. The examples are synthetic. Next steps are fixtures from multiple test runners and explicit retry handling. See [contributing](CONTRIBUTING.md) and [security](SECURITY.md). MIT licensed.
+Developed with Codex. The fixtures use synthetic cases. Contributions with sanitized reports from other runners are welcome, especially retry examples. See [contributing](CONTRIBUTING.md) and [security](SECURITY.md). MIT licensed.

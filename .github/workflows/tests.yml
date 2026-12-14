@@ -17,3 +17,15 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest -v
+  pytest-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install . pytest==8.3.4
+      - run: junit-delta examples/base.xml examples/base.xml
+      - run: python examples/pytest_demo.py

@@ -1,6 +1,7 @@
 """Compare JUnit XML reports without printing failure logs."""
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -13,11 +14,7 @@ def tag(node):
     return node.tag.rsplit("}", 1)[-1]
 
 
-def read_report(path):
-    with Path(path).open("rb") as stream:
-        raw = stream.read(LIMIT + 1)
-    if len(raw) > LIMIT:
-        raise ValueError("report exceeds 32 MiB")
+def parse_xml(raw):
     source = raw.decode("utf-8-sig")
     if "<!DOCTYPE" in source or "\x00" in source:
         raise ValueError("DTD or non-text input is unsupported")
@@ -37,8 +34,48 @@ def read_report(path):
         cases[key] = next((status for marker, status in
                            [("error", "error"), ("failure", "failed"), ("skipped", "skipped")]
                            if marker in children), "passed")
+    return cases
+
+
+def report_files(path):
+    if not path.is_dir():
+        yield path
+        return
+
+    def fail(error):
+        raise error
+
+    for folder, dirs, names in os.walk(path, onerror=fail):
+        dirs.sort()
+        for name in sorted(names):
+            if name.lower().endswith(".xml"):
+                yield Path(folder) / name
+
+
+def read_report(path):
+    """Merge disjoint shards. Never silently replace an earlier result."""
+    remaining = LIMIT
+    cases = {}
+    origins = {}
+    for file in report_files(Path(path)):
+        if file.is_symlink() or not file.is_file():
+            raise ValueError(f"expected regular XML file: {file!r}")
+        with file.open("rb") as stream:
+            raw = stream.read(remaining + 1)
+        remaining -= len(raw)
+        if remaining < 0:
+            raise ValueError(f"input exceeds 32 MiB at {file!r}")
+        try:
+            shard = parse_xml(raw)
+        except (ValueError, ET.ParseError) as exc:
+            raise ValueError(f"{file!r}: {exc}") from exc
+        for key, status in shard.items():
+            if key in origins:
+                raise ValueError(f"duplicate testcase {key!r} in {origins[key]!r} and {file!r}")
+            origins[key] = file
+            cases[key] = status
     if not cases:
-        raise ValueError("no testcases found")
+        raise ValueError(f"no testcases found in {path!r}")
     return cases
 
 
@@ -90,8 +127,8 @@ def markdown(report, limit):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("baseline")
-    parser.add_argument("current")
+    parser.add_argument("baseline", help="reference XML file or directory of XML shards")
+    parser.add_argument("current", help="new XML file or directory of XML shards")
     parser.add_argument("--json", action="store_true", help="emit complete machine-readable output")
     parser.add_argument("--strict", action="store_true", help="also fail on missing or newly skipped tests")
     parser.add_argument("--limit", type=int, default=20, help="Markdown rows per group")
@@ -110,5 +147,10 @@ def main(argv=None):
     return int(any(r["kind"] in blockers for r in result["changes"]))
 
 
+def cli():
+    sys.stdout.reconfigure(encoding="utf-8")
+    return main()
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())
