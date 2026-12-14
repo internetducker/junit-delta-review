@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "junit-delta-review"
+version = "0.1.0"
+description = "Separate new JUnit failures from persistent failures in PR checks"
+requires-python = ">=3.10"
+readme = "README.md"
+license = {file = "LICENSE"}
+
+[project.scripts]
+junit-delta = "junit_delta:main"
+
+[tool.setuptools]
+py-modules = ["junit_delta"]

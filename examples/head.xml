@@ -1,0 +1,6 @@
+<testsuites><testsuite name="unit">
+  <testcase classname="Cache" name="cold"><failure>private log</failure></testcase>
+  <testcase classname="Cache" name="warm"/>
+  <testcase classname="Store" name="save"><failure/></testcase>
+  <testcase classname="Store" name="load"><skipped/></testcase>
+</testsuite></testsuites>
